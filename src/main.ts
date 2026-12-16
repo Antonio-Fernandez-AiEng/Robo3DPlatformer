@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { GAME_CONFIG } from './config/gameConfig';
 import { createSceneContext } from './core/sceneSetup';
 import { initPhysicsWorld } from './core/physicsSetup';
@@ -21,6 +22,8 @@ import {
 import { createHud } from './ui/hud';
 import { createMatchManager } from './gameplay/matchManager';
 import { createSocketClient, type PlayerId } from './network/socketClient';
+import { createPowerUps, checkPowerUpClaims, animatePowerUps, markPowerUpCollected, resetPowerUps,type PowerUpEntity
+} from './entities/powerups';
 
 async function bootstrap() {
   const { scene, camera, renderer } = createSceneContext();
@@ -28,16 +31,23 @@ async function bootstrap() {
 
   let players: PlayerEntity[] = [];
   let coins: CoinEntity[] = [];
+  let powerUps: PowerUpEntity[] = [];
   let localPlayerId: PlayerId = 'p1';
 
   const getLocalPlayer = () => players.find((p) => p.id === localPlayerId);
   const getRemotePlayer = () => players.find((p) => p.id !== localPlayerId);
 
   const socket = createSocketClient('ws://localhost:8080', {
-    onWelcome(assignedId, collectedCoins, scores) {
+    onWelcome(assignedId, collectedCoins,collectedPowerUps, scores) {
       localPlayerId = assignedId;
       for (const coinId of collectedCoins) {
         markCoinCollected(coins, coinId);
+      }
+      for (const pwId of collectedPowerUps) {
+         markPowerUpCollected(powerUps, pwId);
+     }
+     for (const pwId of collectedPowerUps) {
+        markPowerUpCollected(powerUps, pwId);
       }
       for (const p of players) {
         p.score = scores[p.id] ?? 0;
@@ -55,6 +65,19 @@ async function bootstrap() {
       }
       matchManager.refreshHud(players);
     },
+    onPowerUpCollected(powerUpId, collectorId) {
+      markPowerUpCollected(powerUps, powerUpId);
+  // Si el jugador local fue quien lo cogió, activamos el imán
+      if (collectorId === localPlayerId) {
+        const player = getLocalPlayer();
+       if (player) {
+        player.hasMagnet = true;
+        player.magnetTimer = GAME_CONFIG.powerup.magnetDuration;
+        console.log('¡Magnet activated for 10 seconds!');
+    }
+  }
+},
+
     onTimerSync(serverTimeLeft, phase) {
       matchManager.syncFromServer(serverTimeLeft, phase, players);
     },
@@ -66,6 +89,7 @@ async function bootstrap() {
   const handleRestart = () => {
     if (matchManager.getState() !== 'finished') return;
     matchManager.resetMatch(players, coins);
+    resetPowerUps(powerUps);
     socket.sendReset();
   };
 
@@ -77,6 +101,7 @@ async function bootstrap() {
     const { entities } = await loadLevel(GAME_CONFIG.glbUrl, scene, world);
     players = createPlayers(entities.spawns, world, scene);
     coins = createCoins(entities.coin, scene);
+    powerUps = await createPowerUps(entities.powerups, scene);
     matchManager.refreshHud(players);
   } catch (err) {
     console.error('Error cargando el nivel:', err);
@@ -109,17 +134,36 @@ async function bootstrap() {
       checkLocalCoinClaims(coins, localPlayer, isPlaying, (coinId) => {
         socket.claimCoin(coinId);
       });
+      checkPowerUpClaims(powerUps, localPlayer, isPlaying, (powerUpId) => {
+        socket.claimPowerUp(powerUpId);
+      });
+      
       accumulator -= GAME_CONFIG.fixedDt;
-    }
-
+      }
     if (netTimer >= 0.05 && localPlayer) {
       netTimer = 0;
       const t = localPlayer.body.translation();
       socket.sendPos({ x: t.x, y: t.y, z: t.z });
     }
 
+    if (localPlayer && localPlayer.hasMagnet) {
+      localPlayer.magnetTimer -= frameDt;
+    if (localPlayer.magnetTimer <= 0) {
+    localPlayer.hasMagnet = false;
+    localPlayer.magnetTimer = 0;} 
+    }
+
     syncPlayers(players);
-    animateCoins(coins, frameDt);
+    const localPlayerPos = localPlayer
+      ? new THREE.Vector3(
+          localPlayer.body.translation().x,
+          localPlayer.body.translation().y,
+          localPlayer.body.translation().z
+        )
+      : undefined;
+
+    animateCoins(coins, frameDt, localPlayerPos);
+    animatePowerUps(powerUps, frameDt);
 
     const { yaw, pitch } = input.getCameraAngles();
     updateFollowCamera(camera, localPlayer, yaw, pitch);
@@ -128,6 +172,7 @@ async function bootstrap() {
   }
 
   animate();
-}
+  }
 
-bootstrap();
+
+bootstrap()

@@ -13,6 +13,7 @@ const MATCH_DURATION = 60;
 const wss = new WebSocketServer({ port: 8080 });
 const slots: Partial<Record<PlayerId, ClientSlot>> = {};
 const collectedCoins = new Set<number>();
+const collectedPowerUps = new Set<number>();
 const scores: Record<PlayerId, number> = { p1: 0, p2: 0 };
 
 let timeLeft = MATCH_DURATION;
@@ -53,6 +54,7 @@ function startMatch() {
   timeLeft = MATCH_DURATION;
   matchPhase = 'playing';
   collectedCoins.clear();
+  collectedPowerUps.clear();
   scores.p1 = 0;
   scores.p2 = 0;
   broadcast({ type: 'reset' });
@@ -72,6 +74,7 @@ wss.on('connection', (ws) => {
       type: 'welcome',
       playerId,
       collectedCoins: Array.from(collectedCoins),
+      collectedPowerUps: Array.from(collectedPowerUps),
       scores,
     })
   );
@@ -118,6 +121,23 @@ wss.on('connection', (ws) => {
       });
     }
 
+    if (msg.type === 'claim_powerup') {
+      if (matchPhase !== 'playing') return;
+
+      const powerUpId = Number(msg.powerUpId);
+      if (Number.isNaN(powerUpId) || collectedPowerUps.has(powerUpId)) return;
+
+      collectedPowerUps.add(powerUpId);
+
+      // Avisamos a todos los clientes que este powerup fue recogido por este jugador
+      broadcast({
+        type: 'powerup_collected',
+        powerUpId,
+        playerId,
+      });
+    }
+
+
     if (msg.type === 'reset') {
       startMatch();
     }
@@ -133,6 +153,7 @@ wss.on('connection', (ws) => {
       timeLeft = MATCH_DURATION;
       matchPhase = 'waiting';
       collectedCoins.clear();
+      collectedPowerUps.clear();
       scores.p1 = 0;
       scores.p2 = 0;
     }

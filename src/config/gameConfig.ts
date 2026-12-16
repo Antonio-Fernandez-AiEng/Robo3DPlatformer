@@ -22,6 +22,10 @@ export const GAME_CONFIG = {
     spinSpeed: 2.5,
     color: 0xfacc15,
   },
+  powerup: {
+    magnetRadius: 5.0,     
+    magnetDuration: 10.0, 
+  },
   camera: {
     fov: 60,
     near: 0.1,

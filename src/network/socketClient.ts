@@ -11,6 +11,7 @@ export interface NetworkCallbacks {
   onWelcome: (
     playerId: PlayerId,
     collectedCoins: number[],
+    collectedPowerUps: number[],
     scores: Record<PlayerId, number>
   ) => void;
   onPeerPos: (playerId: PlayerId, pos: Vec3Payload) => void;
@@ -19,6 +20,7 @@ export interface NetworkCallbacks {
     playerId: PlayerId,
     scores: Record<PlayerId, number>
   ) => void;
+  onPowerUpCollected: (powerUpId: number, playerId: PlayerId) => void;
   onTimerSync?: (timeLeft: number, phase: MatchPhase) => void;
   onReset: () => void;
 }
@@ -26,6 +28,7 @@ export interface NetworkCallbacks {
 export interface SocketClient {
   sendPos: (pos: Vec3Payload) => void;
   claimCoin: (coinId: number) => void;
+  claimPowerUp: (powerUpId: number) => void;
   sendReset: () => void;
 }
 
@@ -47,6 +50,7 @@ export function createSocketClient(
       callbacks.onWelcome(
         msg.playerId,
         msg.collectedCoins ?? [],
+        msg.collectedPowerUps ?? [],
         msg.scores ?? { p1: 0, p2: 0 }
       );
     } else if (msg.type === 'peer_pos') {
@@ -60,6 +64,9 @@ export function createSocketClient(
       );
     } else if (msg.type === 'reset') {
       callbacks.onReset();
+    }
+    else if (msg.type === 'powerup_collected') {
+      callbacks.onPowerUpCollected(msg.powerUpId, msg.playerId); // <--- NUEVO
     }
   });
 
@@ -76,6 +83,9 @@ export function createSocketClient(
     claimCoin(coinId) {
       sendJson({ type: 'claim_coin', coinId });
     },
+    claimPowerUp(powerUpId) {
+      sendJson({ type: 'claim_powerup', powerUpId });
+  },
     sendReset() {
       sendJson({ type: 'reset' });
     },

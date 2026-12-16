@@ -9,6 +9,7 @@ export interface CoinEntity {
   pickupRadius: number;
   collected: boolean;
   claimedPending: boolean;
+  attractedToPlayer?: boolean;
 }
 
 const coinGeometry = new THREE.CylinderGeometry(
@@ -62,9 +63,26 @@ export function checkLocalCoinClaims(
   for (const coin of coinsList) {
     if (coin.collected || coin.claimedPending) continue;
 
-    if (playerVec.distanceTo(coin.position) <= coin.pickupRadius) {
-      coin.claimedPending = true;
-      onClaimCoin(coin.id);
+    // Si tiene el imán, el radio es grande (5.0). Si no, el normal.
+    const currentRadius = localPlayer.hasMagnet
+      ? GAME_CONFIG.powerup.magnetRadius
+      : coin.pickupRadius;
+
+    const distance = playerVec.distanceTo(coin.position);
+
+    // Si entra dentro del radio de influencia:
+    if (distance <= currentRadius) {
+      // 1. La moneda empieza a volar visualmente hacia el jugador
+      coin.attractedToPlayer = true;
+
+      // 2. Si tiene imán, vuela un poco por el aire y se recoge al estar a <= 0.8m.
+      //    Si NO tiene imán, se recoge al instante.
+      const pickupThreshold = localPlayer.hasMagnet ? 0.8 : coin.pickupRadius;
+
+      if (distance <= pickupThreshold) {
+        coin.claimedPending = true;
+        onClaimCoin(coin.id);
+      }
     }
   }
 }
@@ -77,10 +95,21 @@ export function markCoinCollected(coinsList: CoinEntity[], coinId: number): void
   coin.mesh.visible = false;
 }
 
-export function animateCoins(coinsList: CoinEntity[], dt: number): void {
+export function animateCoins(
+  coinsList: CoinEntity[],
+  dt: number,
+  playerPos?: THREE.Vector3
+): void {
   for (const coin of coinsList) {
-    if (!coin.collected) {
-      coin.mesh.rotation.y += GAME_CONFIG.coin.spinSpeed * dt;
+    if (coin.collected) continue;
+
+    // Giro estético
+    coin.mesh.rotation.y += GAME_CONFIG.coin.spinSpeed * dt;
+
+    // Si está siendo atraída, vuela hacia el jugador suavemente (a velocidad 5.0)
+    if (coin.attractedToPlayer && playerPos) {
+      coin.mesh.position.lerp(playerPos, 10.0 * dt);
+      coin.position.copy(coin.mesh.position);
     }
   }
 }

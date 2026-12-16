@@ -8,6 +8,8 @@ export interface PlayerEntity {
   body: RAPIER.RigidBody;
   spawnPos: THREE.Vector3;
   score: number;
+  hasMagnet: boolean;  
+  magnetTimer: number; 
 }
 
 function findSpawnPosition(
@@ -69,6 +71,8 @@ export function createPlayers(
       body,
       spawnPos: pos.clone(),
       score: 0,
+      hasMagnet: false, 
+      magnetTimer: 0,
     });
   }
 
