@@ -62,7 +62,8 @@ export function createPlayers(
 
     const colliderDesc = RAPIER.ColliderDesc.ball(radius)
       .setRestitution(0.05)
-      .setFriction(0.8);
+      .setFriction(0)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
     rapierWorld.createCollider(colliderDesc, body);
 
     created.push({
@@ -106,11 +107,15 @@ const camForward = new THREE.Vector3();
 const camRight = new THREE.Vector3();
 const worldUp = new THREE.Vector3(0, 1, 0);
 
+const COYOTE_TIME = 0.12;
+let coyoteTimer = 0;
+
 export function updateLocalPlayerControls(
   localPlayer: PlayerEntity | undefined,
   keys: Set<string>,
   camera: THREE.Camera,
-  rapierWorld: RAPIER.World
+  rapierWorld: RAPIER.World,
+  dt: number = GAME_CONFIG.fixedDt
 ): void {
   if (!localPlayer) return;
 
@@ -141,11 +146,21 @@ export function updateLocalPlayerControls(
   const currentVel = localPlayer.body.linvel();
   let nextVy = currentVel.y;
 
-  if (
-    keys.has('Space') &&
-    isPlayerGrounded(localPlayer.body, GAME_CONFIG.player.radius, rapierWorld)
-  ) {
+  const grounded = isPlayerGrounded(
+    localPlayer.body,
+    GAME_CONFIG.player.radius,
+    rapierWorld
+  );
+
+  if (grounded) {
+    coyoteTimer = COYOTE_TIME;
+  } else {
+    coyoteTimer = Math.max(0, coyoteTimer - dt);
+  }
+
+  if (keys.has('Space') && coyoteTimer > 0) {
     nextVy = GAME_CONFIG.player.jumpSpeed;
+    coyoteTimer = 0;
   }
 
   localPlayer.body.setLinvel(
@@ -191,7 +206,8 @@ export function updateFollowCamera(
   camera: THREE.PerspectiveCamera,
   targetPlayer: PlayerEntity | undefined,
   yaw: number,
-  pitch: number
+  pitch: number,
+  rapierWorld: RAPIER.World
 ): void {
   if (!targetPlayer) return;
 
@@ -204,11 +220,47 @@ export function updateFollowCamera(
   const offsetX = Math.sin(yaw) * horizDist;
   const offsetZ = Math.cos(yaw) * horizDist;
 
-  camera.position.set(
-    target.x + offsetX,
-    target.y + vertDist + heightOffset * 0.3,
-    target.z + offsetZ
-  );
+  const originX = target.x;
+  const originY = target.y + heightOffset * 0.5;
+  const originZ = target.z;
 
-  camera.lookAt(target.x, target.y + heightOffset * 0.5, target.z);
+  const desiredX = target.x + offsetX;
+  const desiredY = target.y + vertDist + heightOffset * 0.3;
+  const desiredZ = target.z + offsetZ;
+
+  const dirX = desiredX - originX;
+  const dirY = desiredY - originY;
+  const dirZ = desiredZ - originZ;
+  const desiredDist = Math.hypot(dirX, dirY, dirZ);
+
+  let finalX = desiredX;
+  let finalY = desiredY;
+  let finalZ = desiredZ;
+
+  if (desiredDist > 0.001) {
+    const invDist = 1 / desiredDist;
+    const ray = new RAPIER.Ray(
+      { x: originX, y: originY, z: originZ },
+      { x: dirX * invDist, y: dirY * invDist, z: dirZ * invDist }
+    );
+    const hit = rapierWorld.castRay(
+      ray,
+      desiredDist,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      targetPlayer.body
+    );
+
+    if (hit !== null) {
+      const clampedDist = Math.max(0.5, hit.timeOfImpact - 0.25);
+      finalX = originX + dirX * invDist * clampedDist;
+      finalY = originY + dirY * invDist * clampedDist;
+      finalZ = originZ + dirZ * invDist * clampedDist;
+    }
+  }
+
+  camera.position.set(finalX, finalY, finalZ);
+  camera.lookAt(originX, originY, originZ);
 }

@@ -63,36 +63,38 @@ export function checkLocalCoinClaims(
   for (const coin of coinsList) {
     if (coin.collected || coin.claimedPending) continue;
 
-    // Si tiene el imán, el radio es grande (5.0). Si no, el normal.
     const currentRadius = localPlayer.hasMagnet
       ? GAME_CONFIG.powerup.magnetRadius
       : coin.pickupRadius;
 
     const distance = playerVec.distanceTo(coin.position);
 
-    // Si entra dentro del radio de influencia:
+    // Si entra en el radio, se reclama al servidor de inmediato (Adiós a los bloqueos)
     if (distance <= currentRadius) {
-      // 1. La moneda empieza a volar visualmente hacia el jugador
-      coin.attractedToPlayer = true;
-
-      // 2. Si tiene imán, vuela un poco por el aire y se recoge al estar a <= 0.8m.
-      //    Si NO tiene imán, se recoge al instante.
-      const pickupThreshold = localPlayer.hasMagnet ? 0.8 : coin.pickupRadius;
-
-      if (distance <= pickupThreshold) {
-        coin.claimedPending = true;
-        onClaimCoin(coin.id);
-      }
+      coin.claimedPending = true;
+      onClaimCoin(coin.id);
     }
   }
 }
 
-export function markCoinCollected(coinsList: CoinEntity[], coinId: number): void {
+
+
+
+
+
+export function markCoinCollected(coinsList: CoinEntity[], coinId: number, playerPos?: THREE.Vector3): void {
   const coin = coinsList.find((c) => c.id === coinId);
   if (!coin) return;
-  coin.collected = true;
-  coin.claimedPending = false;
-  coin.mesh.visible = false;
+  
+  // En lugar de borrarla de golpe, activamos la atracción visual
+  coin.attractedToPlayer = true;
+  
+  // Y hacemos que desaparezca visualmente tras un mini retardo (ej: 300 milisegundos)
+  setTimeout(() => {
+    coin.collected = true;
+    coin.claimedPending = false;
+    coin.mesh.visible = false;
+  }, 150); // 300ms de vuelo magnético antes de desvanecerse
 }
 
 export function animateCoins(
@@ -107,10 +109,10 @@ export function animateCoins(
     coin.mesh.rotation.y += GAME_CONFIG.coin.spinSpeed * dt;
 
     // Si está siendo atraída, vuela hacia el jugador suavemente (a velocidad 5.0)
-    if (coin.attractedToPlayer && playerPos) {
-      coin.mesh.position.lerp(playerPos, 10.0 * dt);
-      coin.position.copy(coin.mesh.position);
+        if (coin.attractedToPlayer && playerPos) {
+      coin.mesh.position.lerp(playerPos, 7.0 * dt);
     }
+
   }
 }
 
@@ -118,6 +120,8 @@ export function resetCoins(coinsList: CoinEntity[]): void {
   for (const coin of coinsList) {
     coin.collected = false;
     coin.claimedPending = false;
+    coin.attractedToPlayer = false; 
+    coin.mesh.position.copy(coin.position);
     coin.mesh.visible = true;
     coin.mesh.rotation.set(0, 0, 0);
   }

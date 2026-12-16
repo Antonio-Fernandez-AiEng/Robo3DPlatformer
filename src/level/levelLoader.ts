@@ -59,7 +59,8 @@ export async function loadLevel(
   const collisionMeshes: THREE.Mesh[] = [];
 
   gltf.scene.traverse((obj) => {
-    if (obj.name.startsWith('col_')) {
+    
+    if (obj.name.toLowerCase().startsWith('col_')) {
       obj.visible = false;
       if (obj instanceof THREE.Mesh) {
         colMeshCount++;

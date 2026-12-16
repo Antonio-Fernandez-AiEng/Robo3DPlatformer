@@ -14,9 +14,6 @@ export function createInputManager(
 
   let camYaw: number = GAME_CONFIG.camera.initialYaw;
   let camPitch: number = GAME_CONFIG.camera.initialPitch;
-  let isDragging = false;
-  let lastPointerX = 0;
-  let lastPointerY = 0;
 
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
@@ -29,26 +26,18 @@ export function createInputManager(
     keys.delete(e.code);
   });
 
-  domElement.addEventListener('pointerdown', (e) => {
-    isDragging = true;
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
+  domElement.addEventListener('click', () => {
+    if (document.pointerLockElement !== domElement) {
+      domElement.requestPointerLock();
+    }
   });
 
-  window.addEventListener('pointerup', () => {
-    isDragging = false;
-  });
+  window.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement !== domElement) return;
 
-  window.addEventListener('pointermove', (e) => {
-    if (!isDragging) return;
-    const dx = e.clientX - lastPointerX;
-    const dy = e.clientY - lastPointerY;
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
-
-    camYaw -= dx * GAME_CONFIG.camera.pointerSensitivity;
+    camYaw -= e.movementX * GAME_CONFIG.camera.pointerSensitivity;
     camPitch = THREE.MathUtils.clamp(
-      camPitch + dy * GAME_CONFIG.camera.pointerSensitivity,
+      camPitch + e.movementY * GAME_CONFIG.camera.pointerSensitivity,
       GAME_CONFIG.camera.minPitch,
       GAME_CONFIG.camera.maxPitch
     );

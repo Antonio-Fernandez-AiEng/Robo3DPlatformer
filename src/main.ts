@@ -83,11 +83,12 @@ async function bootstrap() {
     },
     onReset() {
       matchManager.resetMatch(players, coins);
+      resetPowerUps(powerUps)
     },
   });
 
   const handleRestart = () => {
-    if (matchManager.getState() !== 'finished') return;
+    
     matchManager.resetMatch(players, coins);
     resetPowerUps(powerUps);
     socket.sendReset();
@@ -128,7 +129,7 @@ async function bootstrap() {
 
     while (accumulator >= GAME_CONFIG.fixedDt) {
       if (isPlaying) {
-        updateLocalPlayerControls(localPlayer, input.keys, camera, world);
+        updateLocalPlayerControls(localPlayer, input.keys, camera, world, GAME_CONFIG.fixedDt);
       }
       world.step();
       checkLocalCoinClaims(coins, localPlayer, isPlaying, (coinId) => {
@@ -166,7 +167,7 @@ async function bootstrap() {
     animatePowerUps(powerUps, frameDt);
 
     const { yaw, pitch } = input.getCameraAngles();
-    updateFollowCamera(camera, localPlayer, yaw, pitch);
+    updateFollowCamera(camera, localPlayer, yaw, pitch, world);
 
     renderer.render(scene, camera);
   }

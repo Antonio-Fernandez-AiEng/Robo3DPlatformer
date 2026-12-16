@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export const GAME_CONFIG = {
-  glbUrl: '/game_level.glb',
+  glbUrl: '/game_level_ver2.glb',
   fixedDt: 1 / 60,
   maxFrameDt: 0.05,
   matchDurationSeconds: 60,

@@ -24,10 +24,10 @@ export function createSceneContext(): SceneContext {
   renderer.shadowMap.enabled = true;
   document.body.appendChild(renderer.domElement);
 
-  const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x64748b, 1.8);
+  const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x64748b, 2.0);
   scene.add(hemiLight);
 
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
   scene.add(ambientLight);
 
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
