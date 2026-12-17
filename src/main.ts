@@ -37,7 +37,14 @@ async function bootstrap() {
   const getLocalPlayer = () => players.find((p) => p.id === localPlayerId);
   const getRemotePlayer = () => players.find((p) => p.id !== localPlayerId);
 
-  const socket = createSocketClient('ws://localhost:8080', {
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const defaultWsUrl =
+    window.location.hostname === 'localhost' && window.location.port === '5173'
+      ? 'ws://localhost:8080'
+      : `${wsProtocol}//${window.location.host}`;
+  const wsUrl = import.meta.env.VITE_WS_URL ?? defaultWsUrl;
+
+  const socket = createSocketClient(wsUrl, {
     onWelcome(assignedId, collectedCoins,collectedPowerUps, scores) {
       localPlayerId = assignedId;
       for (const coinId of collectedCoins) {

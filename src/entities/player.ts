@@ -94,9 +94,13 @@ export async function createPlayers(
       model.scale.setScalar(scale);
     }
 
+    const capsuleRadius = radius * 0.65;
+    const capsuleHalfHeight = radius * 1.4 - capsuleRadius;
+    const colliderBottomOffset = capsuleHalfHeight + capsuleRadius;
+
     const scaledBox = new THREE.Box3().setFromObject(model);
     const center = scaledBox.getCenter(new THREE.Vector3());
-    model.position.set(-center.x, -scaledBox.min.y - radius, -center.z);
+    model.position.set(-center.x, -scaledBox.min.y - colliderBottomOffset, -center.z);
 
     const mesh = new THREE.Group();
     mesh.rotation.order = 'YXZ';
@@ -110,7 +114,7 @@ export async function createPlayers(
       .lockRotations();
     const body = rapierWorld.createRigidBody(bodyDesc);
 
-    const colliderDesc = RAPIER.ColliderDesc.ball(radius)
+    const colliderDesc = RAPIER.ColliderDesc.capsule(capsuleHalfHeight, capsuleRadius)
       .setRestitution(0.05)
       .setFriction(0)
       .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
@@ -141,7 +145,7 @@ function isPlayerGrounded(
     { x: pos.x, y: pos.y, z: pos.z },
     { x: 0, y: -1, z: 0 }
   );
-  const maxToi = radius + 0.15;
+  const maxToi = radius * 1.4 + 0.15;
   const hit = rapierWorld.castRay(
     ray,
     maxToi,
@@ -290,6 +294,8 @@ export function resetPlayers(playersList: PlayerEntity[]): void {
   }
 }
 
+let smoothCamDist: number | null = null;
+
 export function updateFollowCamera(
   camera: THREE.PerspectiveCamera,
   targetPlayer: PlayerEntity | undefined,
@@ -309,7 +315,7 @@ export function updateFollowCamera(
   const offsetZ = Math.cos(yaw) * horizDist;
 
   const originX = target.x;
-  const originY = target.y + heightOffset * 0.5;
+  const originY = target.y + heightOffset * 0.25;
   const originZ = target.z;
 
   const desiredX = target.x + offsetX;
@@ -321,18 +327,17 @@ export function updateFollowCamera(
   const dirZ = desiredZ - originZ;
   const desiredDist = Math.hypot(dirX, dirY, dirZ);
 
-  let finalX = desiredX;
-  let finalY = desiredY;
-  let finalZ = desiredZ;
+  let targetDist = desiredDist;
 
   if (desiredDist > 0.001) {
     const invDist = 1 / desiredDist;
-    const ray = new RAPIER.Ray(
+    const shape = new RAPIER.Ball(0.35);
+    const hit = rapierWorld.castShape(
       { x: originX, y: originY, z: originZ },
-      { x: dirX * invDist, y: dirY * invDist, z: dirZ * invDist }
-    );
-    const hit = rapierWorld.castRay(
-      ray,
+      { w: 1, x: 0, y: 0, z: 0 },
+      { x: dirX * invDist, y: dirY * invDist, z: dirZ * invDist },
+      shape,
+      0.0,
       desiredDist,
       true,
       undefined,
@@ -342,13 +347,23 @@ export function updateFollowCamera(
     );
 
     if (hit !== null) {
-      const clampedDist = Math.max(0.5, hit.timeOfImpact - 0.25);
-      finalX = originX + dirX * invDist * clampedDist;
-      finalY = originY + dirY * invDist * clampedDist;
-      finalZ = originZ + dirZ * invDist * clampedDist;
+      targetDist = Math.max(0, hit.time_of_impact - 0.1);
     }
   }
 
+  if (smoothCamDist === null) {
+    smoothCamDist = targetDist;
+  } else {
+    const lerpFactor = targetDist < smoothCamDist ? 0.35 : 0.08;
+    smoothCamDist = THREE.MathUtils.lerp(smoothCamDist, targetDist, lerpFactor);
+  }
+
+  const invDist = desiredDist > 0.001 ? 1 / desiredDist : 0;
+  const finalX = originX + dirX * invDist * smoothCamDist;
+  const finalY = originY + dirY * invDist * smoothCamDist;
+  const finalZ = originZ + dirZ * invDist * smoothCamDist;
+
+  targetPlayer.mesh.visible = smoothCamDist > 0.7;
   camera.position.set(finalX, finalY, finalZ);
   camera.lookAt(originX, originY, originZ);
   targetPlayer.mesh.rotation.y = yaw + Math.PI;

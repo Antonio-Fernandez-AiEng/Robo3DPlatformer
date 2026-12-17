@@ -1,3 +1,6 @@
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 
 type PlayerId = 'p1' | 'p2';
@@ -9,8 +12,47 @@ interface ClientSlot {
 }
 
 const MATCH_DURATION = 60;
+const PORT = Number(process.env.PORT ?? 8080);
+const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 
-const wss = new WebSocketServer({ port: 8080 });
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+const httpServer = http.createServer((req, res) => {
+  const reqPath = (req.url ?? '/').split('?')[0];
+  const safePath = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, '');
+  let filePath = path.join(DIST_DIR, safePath === '/' ? 'index.html' : safePath);
+
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(DIST_DIR, 'index.html');
+  }
+
+  if (!fs.existsSync(filePath)) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
+  fs.createReadStream(filePath).pipe(res);
+});
+
+const wss = new WebSocketServer({ server: httpServer });
+httpServer.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server listening on http://0.0.0.0:${PORT}`);
+});
 const slots: Partial<Record<PlayerId, ClientSlot>> = {};
 const collectedCoins = new Set<number>();
 const collectedPowerUps = new Set<number>();
