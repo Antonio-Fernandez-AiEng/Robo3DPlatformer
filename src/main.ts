@@ -56,6 +56,7 @@ async function bootstrap() {
     },
     onPeerPos(peerId, pos) {
       if (peerId === localPlayerId) return;
+      hud.setMultiplayerAvailable(true);
       setRemotePlayerPosition(getRemotePlayer(), pos);
     },
     onCoinCollected(coinId, _collectorId, scores) {
@@ -79,6 +80,9 @@ async function bootstrap() {
 },
 
     onTimerSync(serverTimeLeft, phase) {
+      if (phase === 'playing') {
+        hud.setMultiplayerAvailable(true);
+      }
       matchManager.syncFromServer(serverTimeLeft, phase, players);
     },
     onReset() {
@@ -94,14 +98,22 @@ async function bootstrap() {
     socket.sendReset();
   };
 
-  const hud = createHud(handleRestart);
+  const handlePlaySolo = () => {
+    matchManager.startSolo(players);
+  };
+
+  const handlePlayMulti = () => {
+    matchManager.startMultiplayer(players);
+  };
+
+  const hud = createHud(handleRestart, handlePlaySolo, handlePlayMulti);
   const matchManager = createMatchManager(hud);
   const input = createInputManager(renderer.domElement, handleRestart);
 
   try {
     const { entities } = await loadLevel(GAME_CONFIG.glbUrl, scene, world);
-    players = createPlayers(entities.spawns, world, scene);
-    coins = createCoins(entities.coin, scene);
+    players = await createPlayers(entities.spawns, world, scene);
+    coins = await createCoins(entities.coin, scene);
     powerUps = await createPowerUps(entities.powerups, scene);
     matchManager.refreshHud(players);
   } catch (err) {
@@ -133,7 +145,15 @@ async function bootstrap() {
       }
       world.step();
       checkLocalCoinClaims(coins, localPlayer, isPlaying, (coinId) => {
-        socket.claimCoin(coinId);
+        if (matchManager.isSoloMode()) {
+          markCoinCollected(coins, coinId);
+          if (localPlayer) {
+            localPlayer.score += 1;
+            matchManager.refreshHud(players);
+          }
+        } else {
+          socket.claimCoin(coinId);
+        }
       });
       checkPowerUpClaims(powerUps, localPlayer, isPlaying, (powerUpId) => {
         socket.claimPowerUp(powerUpId);

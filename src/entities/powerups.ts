@@ -20,6 +20,7 @@ export async function createPowerUps(
   return positions.map((pos, index) => {
     const mesh = gltf.scene.clone();
     mesh.position.copy(pos);
+    mesh.position.y -= 0.2;
     mesh.scale.set(0.6, 0.6, 0.6); // Ajusta la escala si tu modelo es muy grande o pequeño
     
     // Asegurarnos de que proyecte sombras

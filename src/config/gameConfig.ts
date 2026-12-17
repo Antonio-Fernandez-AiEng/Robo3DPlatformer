@@ -18,7 +18,7 @@ export const GAME_CONFIG = {
   coin: {
     radius: 0.45,
     thickness: 0.14,
-    pickupMargin: 0.55,
+    pickupMargin: 2.0,
     spinSpeed: 2.5,
     color: 0xfacc15,
   },

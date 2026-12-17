@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { PlayerEntity } from './player';
 
 export interface CoinEntity {
   id: number;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   position: THREE.Vector3;
   pickupRadius: number;
   collected: boolean;
@@ -12,30 +13,23 @@ export interface CoinEntity {
   attractedToPlayer?: boolean;
 }
 
-const coinGeometry = new THREE.CylinderGeometry(
-  GAME_CONFIG.coin.radius,
-  GAME_CONFIG.coin.radius,
-  GAME_CONFIG.coin.thickness,
-  20
-);
-coinGeometry.rotateX(Math.PI / 2);
-
-const coinMaterial = new THREE.MeshStandardMaterial({
-  color: GAME_CONFIG.coin.color,
-  metalness: 0.6,
-  roughness: 0.25,
-});
-
-export function createCoins(
+export async function createCoins(
   positions: THREE.Vector3[],
   threeScene: THREE.Scene
-): CoinEntity[] {
+): Promise<CoinEntity[]> {
   const pickupRadius = GAME_CONFIG.player.radius + GAME_CONFIG.coin.pickupMargin;
+  const loader = new GLTFLoader();
+  const gltf = await loader.loadAsync('/coin.glb');
 
   return positions.map((pos, index) => {
-    const mesh = new THREE.Mesh(coinGeometry, coinMaterial);
+    const mesh = gltf.scene.clone(true);
+    mesh.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+      }
+    });
     mesh.position.copy(pos);
-    mesh.castShadow = true;
+    mesh.position.y -= 0.9;
     threeScene.add(mesh);
 
     return {

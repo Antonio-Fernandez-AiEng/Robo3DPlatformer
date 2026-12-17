@@ -9,6 +9,9 @@ export type MatchState = 'waiting' | 'playing' | 'finished';
 
 export interface MatchManager {
   getState: () => MatchState;
+  isSoloMode: () => boolean;
+  startSolo: (players: PlayerEntity[]) => void;
+  startMultiplayer: (players: PlayerEntity[]) => void;
   updateTimer: (dt: number, players: PlayerEntity[]) => void;
   syncFromServer: (
     serverTimeLeft: number,
@@ -23,6 +26,7 @@ export function createMatchManager(hud: HudController): MatchManager {
   let state: MatchState = 'waiting';
   let timeLeft: number = GAME_CONFIG.matchDurationSeconds;
   let syncedByServer = false;
+  let soloMode = false;
 
   function finishMatch(players: PlayerEntity[]) {
     state = 'finished';
@@ -40,10 +44,29 @@ export function createMatchManager(hud: HudController): MatchManager {
 
   return {
     getState: () => state,
+    isSoloMode: () => soloMode,
+
+    startSolo(players: PlayerEntity[]) {
+      soloMode = true;
+      syncedByServer = false;
+      state = 'playing';
+      timeLeft = GAME_CONFIG.matchDurationSeconds;
+      hud.hideStartMenu();
+      hud.hideEndBanner();
+      hud.updateHud(timeLeft, players);
+    },
+
+    startMultiplayer(players: PlayerEntity[]) {
+      soloMode = false;
+      state = 'playing';
+      hud.hideStartMenu();
+      hud.hideEndBanner();
+      hud.updateHud(timeLeft, players);
+    },
 
     // Fallback solo si todavía no hay sincronización de reloj desde el servidor
     updateTimer(dt: number, players: PlayerEntity[]) {
-      if (syncedByServer || state !== 'playing') return;
+      if ((!soloMode && syncedByServer) || state !== 'playing') return;
 
       timeLeft -= dt;
       if (timeLeft <= 0) {
@@ -61,6 +84,7 @@ export function createMatchManager(hud: HudController): MatchManager {
       serverPhase: MatchState,
       players: PlayerEntity[]
     ) {
+      if (soloMode) return;
       syncedByServer = true;
       timeLeft = Math.max(0, serverTimeLeft);
       state = serverPhase;
@@ -72,7 +96,7 @@ export function createMatchManager(hud: HudController): MatchManager {
     },
 
     resetMatch(players: PlayerEntity[], coins: CoinEntity[]) {
-      state = syncedByServer ? 'waiting' : 'playing';
+      state = soloMode ? 'playing' : syncedByServer ? 'waiting' : 'playing';
       timeLeft = GAME_CONFIG.matchDurationSeconds;
       hud.hideEndBanner();
       resetPlayers(players);
