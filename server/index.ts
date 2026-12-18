@@ -200,7 +200,16 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'reset') {
-      startMatch();
+      readyPlayers.clear();
+      collectedCoins.clear();
+      collectedPowerUps.clear();
+      scores.p1 = 0;
+      scores.p2 = 0;
+      timeLeft = MATCH_DURATION;
+      matchPhase = 'waiting';
+      broadcast({ type: 'reset' });
+      broadcastTimer();
+      broadcastLobbyState();
     }
   });
 

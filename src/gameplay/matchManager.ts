@@ -96,9 +96,11 @@ export function createMatchManager(hud: HudController): MatchManager {
     },
 
     resetMatch(players: PlayerEntity[], coins: CoinEntity[]) {
-      state = soloMode ? 'playing' : syncedByServer ? 'waiting' : 'playing';
+      soloMode = false;
+      state = 'waiting';
       timeLeft = GAME_CONFIG.matchDurationSeconds;
       hud.hideEndBanner();
+      hud.showStartMenu();
       resetPlayers(players);
       resetCoins(coins);
       hud.updateHud(timeLeft, players);

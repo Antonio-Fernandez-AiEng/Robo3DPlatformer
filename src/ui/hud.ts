@@ -229,6 +229,14 @@ export function createHud(
     },
 
     showStartMenu() {
+      menuTitleEl.textContent = 'Select a Game Mode';
+      soloBtnEl.style.display = 'inline-block';
+      multiBtnEl.style.display = 'inline-block';
+      lobbyEl.style.display = 'none';
+      readyBtnEl.disabled = false;
+      readyBtnEl.textContent = 'Ready';
+      readyBtnEl.style.opacity = '1';
+      readyBtnEl.style.cursor = 'pointer';
       startMenuEl.style.display = 'flex';
     },
 
