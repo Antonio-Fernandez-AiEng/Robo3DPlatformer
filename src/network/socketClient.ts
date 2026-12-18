@@ -5,6 +5,7 @@ export interface Vec3Payload {
   x: number;
   y: number;
   z: number;
+  rotY?: number;
 }
 
 export interface NetworkCallbacks {
@@ -22,6 +23,10 @@ export interface NetworkCallbacks {
   ) => void;
   onPowerUpCollected: (powerUpId: number, playerId: PlayerId) => void;
   onTimerSync?: (timeLeft: number, phase: MatchPhase) => void;
+  onLobbyState?: (
+    connected: Record<PlayerId, boolean>,
+    ready: Record<PlayerId, boolean>
+  ) => void;
   onReset: () => void;
 }
 
@@ -29,6 +34,7 @@ export interface SocketClient {
   sendPos: (pos: Vec3Payload) => void;
   claimCoin: (coinId: number) => void;
   claimPowerUp: (powerUpId: number) => void;
+  sendReady: () => void;
   sendReset: () => void;
 }
 
@@ -62,6 +68,11 @@ export function createSocketClient(
         Number(msg.timeLeft ?? 0),
         (msg.phase as MatchPhase) ?? 'waiting'
       );
+    } else if (msg.type === 'lobby_state') {
+      callbacks.onLobbyState?.(
+        msg.connected ?? { p1: false, p2: false },
+        msg.ready ?? { p1: false, p2: false }
+      );
     } else if (msg.type === 'reset') {
       callbacks.onReset();
     }
@@ -85,7 +96,10 @@ export function createSocketClient(
     },
     claimPowerUp(powerUpId) {
       sendJson({ type: 'claim_powerup', powerUpId });
-  },
+    },
+    sendReady() {
+      sendJson({ type: 'ready' });
+    },
     sendReset() {
       sendJson({ type: 'reset' });
     },

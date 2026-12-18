@@ -7,7 +7,10 @@ export interface HudController {
   hideEndBanner: () => void;
   showStartMenu: () => void;
   hideStartMenu: () => void;
-  setMultiplayerAvailable: (available: boolean) => void;
+  updateLobby: (
+    connected: Record<'p1' | 'p2', boolean>,
+    ready: Record<'p1' | 'p2', boolean>
+  ) => void;
 }
 
 function formatTime(seconds: number): string {
@@ -20,7 +23,7 @@ function formatTime(seconds: number): string {
 export function createHud(
   onRestartClick: () => void,
   onPlaySoloClick: () => void,
-  onPlayMultiClick: () => void
+  onReadyClick: () => void
 ): HudController {
   const hudEl = document.createElement('div');
   hudEl.style.cssText = `
@@ -113,22 +116,80 @@ export function createHud(
   soloBtnEl.addEventListener('click', onPlaySoloClick);
 
   const multiBtnEl = document.createElement('button');
-  multiBtnEl.textContent = 'Play with Someone Else (waiting...)';
-  multiBtnEl.disabled = true;
+  multiBtnEl.textContent = 'Play with Someone Else';
   multiBtnEl.style.cssText = `
     padding: 12px 24px;
     min-width: 260px;
     border: none;
     border-radius: 8px;
-    background: #475569;
-    color: #cbd5e1;
+    background: #fb923c;
+    color: #0f172a;
     font: 700 16px/1 system-ui, sans-serif;
-    cursor: not-allowed;
-    opacity: 0.7;
+    cursor: pointer;
   `;
-  multiBtnEl.addEventListener('click', onPlayMultiClick);
 
-  startMenuEl.append(menuTitleEl, soloBtnEl, multiBtnEl);
+  const lobbyEl = document.createElement('div');
+  lobbyEl.style.cssText = `
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    font: 600 18px/1.4 system-ui, sans-serif;
+  `;
+
+  const p1StatusEl = document.createElement('div');
+  const p2StatusEl = document.createElement('div');
+  p1StatusEl.textContent = 'Player 1: Waiting...';
+  p2StatusEl.textContent = 'Player 2: Waiting...';
+
+  const readyBtnEl = document.createElement('button');
+  readyBtnEl.textContent = 'Ready';
+  readyBtnEl.style.cssText = `
+    padding: 12px 24px;
+    min-width: 220px;
+    border: none;
+    border-radius: 8px;
+    background: #22c55e;
+    color: #0f172a;
+    font: 700 16px/1 system-ui, sans-serif;
+    cursor: pointer;
+  `;
+  readyBtnEl.addEventListener('click', () => {
+    readyBtnEl.disabled = true;
+    readyBtnEl.textContent = 'Waiting for other player...';
+    readyBtnEl.style.opacity = '0.7';
+    readyBtnEl.style.cursor = 'not-allowed';
+    onReadyClick();
+  });
+
+  const backBtnEl = document.createElement('button');
+  backBtnEl.textContent = 'Back';
+  backBtnEl.style.cssText = `
+    padding: 8px 16px;
+    border: 1px solid #64748b;
+    border-radius: 8px;
+    background: transparent;
+    color: #cbd5e1;
+    font: 600 14px/1 system-ui, sans-serif;
+    cursor: pointer;
+  `;
+
+  multiBtnEl.addEventListener('click', () => {
+    menuTitleEl.textContent = 'Waiting Room';
+    soloBtnEl.style.display = 'none';
+    multiBtnEl.style.display = 'none';
+    lobbyEl.style.display = 'flex';
+  });
+
+  backBtnEl.addEventListener('click', () => {
+    menuTitleEl.textContent = 'Select a Game Mode';
+    soloBtnEl.style.display = 'inline-block';
+    multiBtnEl.style.display = 'inline-block';
+    lobbyEl.style.display = 'none';
+  });
+
+  lobbyEl.append(p1StatusEl, p2StatusEl, readyBtnEl, backBtnEl);
+  startMenuEl.append(menuTitleEl, soloBtnEl, multiBtnEl, lobbyEl);
   document.body.appendChild(startMenuEl);
 
   return {
@@ -175,21 +236,14 @@ export function createHud(
       startMenuEl.style.display = 'none';
     },
 
-    setMultiplayerAvailable(available: boolean) {
-      multiBtnEl.disabled = !available;
-      if (available) {
-        multiBtnEl.textContent = 'Play with Someone Else';
-        multiBtnEl.style.background = '#fb923c';
-        multiBtnEl.style.color = '#0f172a';
-        multiBtnEl.style.cursor = 'pointer';
-        multiBtnEl.style.opacity = '1';
-      } else {
-        multiBtnEl.textContent = 'Play with Someone Else (waiting...)';
-        multiBtnEl.style.background = '#475569';
-        multiBtnEl.style.color = '#cbd5e1';
-        multiBtnEl.style.cursor = 'not-allowed';
-        multiBtnEl.style.opacity = '0.7';
-      }
+    updateLobby(
+      connected: Record<'p1' | 'p2', boolean>,
+      ready: Record<'p1' | 'p2', boolean>
+    ) {
+      const formatStatus = (c: boolean, r: boolean) =>
+        !c ? 'Waiting...' : r ? 'Ready!' : 'Connected (not ready)';
+      p1StatusEl.textContent = `Player 1: ${formatStatus(connected.p1, ready.p1)}`;
+      p2StatusEl.textContent = `Player 2: ${formatStatus(connected.p2, ready.p2)}`;
     },
   };
 }

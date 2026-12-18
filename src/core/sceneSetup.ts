@@ -11,8 +11,11 @@ export function createSceneContext(): SceneContext {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x1e293b);
 
+  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const fov = isTouchDevice ? Math.max(GAME_CONFIG.camera.fov, 82) : GAME_CONFIG.camera.fov;
+
   const camera = new THREE.PerspectiveCamera(
-    GAME_CONFIG.camera.fov,
+    fov,
     window.innerWidth / window.innerHeight,
     GAME_CONFIG.camera.near,
     GAME_CONFIG.camera.far

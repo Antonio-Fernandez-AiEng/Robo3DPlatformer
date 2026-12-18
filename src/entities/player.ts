@@ -13,6 +13,8 @@ export interface PlayerEntity {
   magnetTimer: number;
   fireMaterial?: THREE.MeshStandardMaterial;
   jumpFireUntil?: number;
+  targetPos?: THREE.Vector3;
+  targetRotY?: number;
 }
 
 function findSpawnPosition(
@@ -233,12 +235,20 @@ export function updateLocalPlayerControls(
 
 export function setRemotePlayerPosition(
   remotePlayer: PlayerEntity | undefined,
-  pos: { x: number; y: number; z: number }
+  pos: { x: number; y: number; z: number; rotY?: number }
 ): void {
   if (!remotePlayer) return;
   remotePlayer.body.setTranslation(pos, true);
   remotePlayer.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-  remotePlayer.mesh.position.set(pos.x, pos.y, pos.z);
+  if (!remotePlayer.targetPos) {
+    remotePlayer.targetPos = new THREE.Vector3(pos.x, pos.y, pos.z);
+    remotePlayer.mesh.position.set(pos.x, pos.y, pos.z);
+  } else {
+    remotePlayer.targetPos.set(pos.x, pos.y, pos.z);
+  }
+  if (pos.rotY !== undefined) {
+    remotePlayer.targetRotY = pos.rotY;
+  }
 }
 
 export function syncPlayers(playersList: PlayerEntity[]): void {
@@ -246,8 +256,15 @@ export function syncPlayers(playersList: PlayerEntity[]): void {
   const maxSpeed = GAME_CONFIG.player.moveSpeed || 1;
 
   for (const p of playersList) {
-    const t = p.body.translation();
-    p.mesh.position.set(t.x, t.y, t.z);
+    if (p.targetPos) {
+      p.mesh.position.lerp(p.targetPos, 0.15);
+    } else {
+      const t = p.body.translation();
+      p.mesh.position.set(t.x, t.y, t.z);
+    }
+    if (p.targetRotY !== undefined) {
+      p.mesh.rotation.y = THREE.MathUtils.lerp(p.mesh.rotation.y, p.targetRotY, 0.15);
+    }
 
     const vel = p.body.linvel();
     const theta = p.mesh.rotation.y;

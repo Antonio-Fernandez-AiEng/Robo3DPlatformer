@@ -54,6 +54,7 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`Server listening on http://0.0.0.0:${PORT}`);
 });
 const slots: Partial<Record<PlayerId, ClientSlot>> = {};
+const readyPlayers = new Set<PlayerId>();
 const collectedCoins = new Set<number>();
 const collectedPowerUps = new Set<number>();
 const scores: Record<PlayerId, number> = { p1: 0, p2: 0 };
@@ -103,6 +104,14 @@ function startMatch() {
   broadcastTimer();
 }
 
+function broadcastLobbyState() {
+  broadcast({
+    type: 'lobby_state',
+    connected: { p1: Boolean(slots.p1), p2: Boolean(slots.p2) },
+    ready: { p1: readyPlayers.has('p1'), p2: readyPlayers.has('p2') },
+  });
+}
+
 wss.on('connection', (ws) => {
   const playerId = assignSlot(ws);
   if (!playerId) {
@@ -121,18 +130,14 @@ wss.on('connection', (ws) => {
     })
   );
 
-  // Arranca la partida al entrar el segundo jugador (o envía el estado actual si ya está en marcha)
-  if (slots.p1 && slots.p2 && matchPhase === 'waiting') {
-    startMatch();
-  } else {
-    ws.send(
-      JSON.stringify({
-        type: 'timer_sync',
-        timeLeft: Math.ceil(timeLeft),
-        phase: matchPhase,
-      })
-    );
-  }
+  ws.send(
+    JSON.stringify({
+      type: 'timer_sync',
+      timeLeft: Math.ceil(timeLeft),
+      phase: matchPhase,
+    })
+  );
+  broadcastLobbyState();
 
   ws.on('message', (raw) => {
     let msg: any;
@@ -180,6 +185,20 @@ wss.on('connection', (ws) => {
     }
 
 
+    if (msg.type === 'ready') {
+      readyPlayers.add(playerId);
+      broadcastLobbyState();
+      if (
+        slots.p1 &&
+        slots.p2 &&
+        readyPlayers.has('p1') &&
+        readyPlayers.has('p2') &&
+        matchPhase === 'waiting'
+      ) {
+        startMatch();
+      }
+    }
+
     if (msg.type === 'reset') {
       startMatch();
     }
@@ -189,6 +208,7 @@ wss.on('connection', (ws) => {
     if (slots[playerId]?.ws === ws) {
       delete slots[playerId];
     }
+    readyPlayers.delete(playerId);
 
     // Si se quedan 0 jugadores, volvemos a estado de espera listo para la próxima partida
     if (!slots.p1 && !slots.p2) {
@@ -199,6 +219,7 @@ wss.on('connection', (ws) => {
       scores.p1 = 0;
       scores.p2 = 0;
     }
+    broadcastLobbyState();
   });
 });
 

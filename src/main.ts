@@ -39,8 +39,8 @@ async function bootstrap() {
 
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const defaultWsUrl =
-    window.location.hostname === 'localhost' && window.location.port === '5173'
-      ? 'ws://localhost:8080'
+    window.location.port === '5173'
+      ? `ws://${window.location.hostname}:8080`
       : `${wsProtocol}//${window.location.host}`;
   const wsUrl = import.meta.env.VITE_WS_URL ?? defaultWsUrl;
 
@@ -63,7 +63,6 @@ async function bootstrap() {
     },
     onPeerPos(peerId, pos) {
       if (peerId === localPlayerId) return;
-      hud.setMultiplayerAvailable(true);
       setRemotePlayerPosition(getRemotePlayer(), pos);
     },
     onCoinCollected(coinId, _collectorId, scores) {
@@ -88,9 +87,12 @@ async function bootstrap() {
 
     onTimerSync(serverTimeLeft, phase) {
       if (phase === 'playing') {
-        hud.setMultiplayerAvailable(true);
+        hud.hideStartMenu();
       }
       matchManager.syncFromServer(serverTimeLeft, phase, players);
+    },
+    onLobbyState(connected, ready) {
+      hud.updateLobby(connected, ready);
     },
     onReset() {
       matchManager.resetMatch(players, coins);
@@ -109,11 +111,11 @@ async function bootstrap() {
     matchManager.startSolo(players);
   };
 
-  const handlePlayMulti = () => {
-    matchManager.startMultiplayer(players);
+  const handleReady = () => {
+    socket.sendReady();
   };
 
-  const hud = createHud(handleRestart, handlePlaySolo, handlePlayMulti);
+  const hud = createHud(handleRestart, handlePlaySolo, handleReady);
   const matchManager = createMatchManager(hud);
   const input = createInputManager(renderer.domElement, handleRestart);
 
@@ -168,10 +170,10 @@ async function bootstrap() {
       
       accumulator -= GAME_CONFIG.fixedDt;
       }
-    if (netTimer >= 0.05 && localPlayer) {
+    if (netTimer >= 0.033 && localPlayer) {
       netTimer = 0;
       const t = localPlayer.body.translation();
-      socket.sendPos({ x: t.x, y: t.y, z: t.z });
+      socket.sendPos({ x: t.x, y: t.y, z: t.z, rotY: localPlayer.mesh.rotation.y });
     }
 
     if (localPlayer && localPlayer.hasMagnet) {
